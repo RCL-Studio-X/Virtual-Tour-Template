@@ -147,7 +147,8 @@ MonoBehaviour:
   m_EditorClassIdentifier: 
   xrOrigin: {fileID: 846724502252823532}
   hmdRemovalDetector: {fileID: 3781414966858701593}
-  tourVideos: []
+  videoFolderName: Videos
+  videos: []
   startIndex: 0
   restartTourAfterLastVideo: 0
   restartTourOnHeadsetRemoved: 1
@@ -517,7 +518,7 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: 6149984541952442100, guid: 0982ccfb8ddf7604c833b5c20f31ea13, type: 3}
       propertyPath: m_IsActive
-      value: 1
+      value: 0
       objectReference: {fileID: 0}
     - target: {fileID: 6193022079159802203, guid: 0982ccfb8ddf7604c833b5c20f31ea13, type: 3}
       propertyPath: m_AnchorMax.x

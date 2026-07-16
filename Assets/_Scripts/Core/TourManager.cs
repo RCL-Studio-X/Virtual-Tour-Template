@@ -1,10 +1,10 @@
 using System;
 using System.Collections;
 using System.Collections.Generic;
+using System.IO;
 using StudioXRCL.VirtualTour.External.SimpleSRT;
 using StudioXRCL.VirtualTour.UI;
 using StudioXRCL.VirtualTour.Utilities;
-using Unity.VisualScripting;
 using UnityEngine;
 using UnityEngine.UI;
 using UnityEngine.Video;
@@ -25,7 +25,7 @@ namespace StudioXRCL.VirtualTour.Core
         /// <summary>
         /// Number of videos in the tour.
         /// </summary>
-        public int VideoCount => tourVideos.Count;
+        public int VideoCount => videos.Count;
 
         /// <summary>
         /// Current active video index.
@@ -40,8 +40,11 @@ namespace StudioXRCL.VirtualTour.Core
         public HMDRemovalDetector hmdRemovalDetector;
 
         [Header("Video Tour Settings")]
-        [Tooltip("Video clips that comprise the tour.")]
-        public List<VideoClip> tourVideos = new();
+        [Tooltip("Specify the folder within `Assets/StreamingAssets` where the video clips are located.")]
+        public string videoFolderName = "Videos";
+
+        [Tooltip("Filenames of the videos that comprise the tour.")]
+        public List<VideoReference> videos = new();
 
         [Tooltip("Index of the video to start from (0 = first).")]
         public int startIndex = 0;
@@ -58,7 +61,7 @@ namespace StudioXRCL.VirtualTour.Core
         [Tooltip("Allow the video's audio to play through the device/headset.")]
         public bool enableBackgroundAudio = true;
 
-        [Tooltip("What the XR Origin's Y rotation will be when switching to each video. Each video that has no override will default to 80.")]
+        [Tooltip("What the XR Origin's Y rotation will be when switching to each video. Each video that has no override will default to 0.")]
         public List<float> defaultRotations = new();
 
         [Range(0f, 1f)]
@@ -135,7 +138,6 @@ namespace StudioXRCL.VirtualTour.Core
         private AudioSource _commentaryAudioSource;
         private RenderTexture _renderTexture;
         private Material _skyboxMaterial;
-
         private TourSettings _tourSettings;
 
         /// <summary>
@@ -146,6 +148,7 @@ namespace StudioXRCL.VirtualTour.Core
             InitializeVideoDisplayNames();
             SetupComponents();
             SetupUI();
+            _videoPlayer.prepareCompleted += OnVideoPrepared;
         }
 
         /// <summary>
@@ -180,7 +183,7 @@ namespace StudioXRCL.VirtualTour.Core
         /// </summary>
         private void InitializeVideoDisplayNames()
         {
-            int count = tourVideos.Count;
+            int count = videos.Count;
             for (int i = 0; i < count; i++)
             {
                 if (i < videoDisplayNames.Count && !string.IsNullOrEmpty(videoDisplayNames[i]))
@@ -260,9 +263,9 @@ namespace StudioXRCL.VirtualTour.Core
             _captionSource.boundingObject = gameObject;
 
             // Ensure default rotations list covers all videos
-            int videoCount = tourVideos.Count;
+            int videoCount = videos.Count;
             for (int i = defaultRotations.Count; i < videoCount; i++)
-                defaultRotations.Add(80f);
+                defaultRotations.Add(0f);
         }
 
         /// <summary>
@@ -335,6 +338,7 @@ namespace StudioXRCL.VirtualTour.Core
         /// <param name="index">Index of the video to play.</param>
         public void PlayVideoAtIndex(int index)
         {
+
             // Stop any scheduled video end coroutines before starting a new video to prevent overlap or unexpected behavior
             if (_endVideoAfterSecondsCoroutine != null)
             {
@@ -343,7 +347,7 @@ namespace StudioXRCL.VirtualTour.Core
             }
 
             // Validate index early
-            if (index < 0 || index >= tourVideos.Count)
+            if (index < 0 || index >= videos.Count)
             {
                 // If there are no videos and index == 0, still warn accordingly
                 if (index != 0)
@@ -371,7 +375,7 @@ namespace StudioXRCL.VirtualTour.Core
             // Rotate XR origin if provided (use default rotation fallback)
             if (xrOrigin)
             {
-                float yRot = (index >= 0 && index < defaultRotations.Count) ? defaultRotations[index] : 80f;
+                float yRot = (index >= 0 && index < defaultRotations.Count) ? defaultRotations[index] + 80f : 80f;
                 xrOrigin.transform.rotation = Quaternion.Euler(transform.rotation.eulerAngles.x, yRot, transform.rotation.eulerAngles.z);
             }
 
@@ -381,37 +385,16 @@ namespace StudioXRCL.VirtualTour.Core
                 titleCanvasManager.SetTitle(GetVideoDisplayName(index));
 
             _currentIndex = index;
-            VideoClip clip = tourVideos[index];
 
-            if (clip)
-            {
-                // Release previous render texture, then allocate new one sized to clip
-                if (_renderTexture)
-                {
-                    _renderTexture.Release();
-                    _renderTexture = null;
-                }
+            string path = Path.Combine(
+                Application.streamingAssetsPath,
+                videoFolderName,
+                $"{videos[index].name}.{videos[index].extension.ToString().ToLower()}");
 
-                // Cast width/height to int once, allocate accordingly
-                int width = (int)clip.width;
-                int height = (int)clip.height;
-                _renderTexture = new RenderTexture(width, height, 0);
-                _renderTexture.Create();
-
-                _videoPlayer.clip = clip;
-                _videoPlayer.targetTexture = _renderTexture;
-                
-                // If a video length is provided for this index, schedule the video to end after that duration
-                if (autoAdvanceVideo && videoLengthsInSeconds != null && index < videoLengthsInSeconds.Count && videoLengthsInSeconds[index] > 0)
-                {
-                    int length = videoLengthsInSeconds[index];
-                    _endVideoAfterSecondsCoroutine = StartCoroutine(EndVideoAfterSeconds(length));
-                }
-                _videoPlayer.Play();
-
-                if (_skyboxMaterial)
-                    _skyboxMaterial.SetTexture("_MainTex", _renderTexture);
-            }
+            _videoPlayer.source = VideoSource.Url;
+            Debug.Log($"Attempting to play video at index {index}: {path}");
+            _videoPlayer.url = path;
+            _videoPlayer.Prepare();
 
             // Audio handling: on first spawn we want to delay starting audio until the video is ready
             if (_isSpawn)
@@ -425,6 +408,46 @@ namespace StudioXRCL.VirtualTour.Core
             UpdateButtonStates();
             OnVideoChanged?.Invoke(_currentIndex);
             _isSpawn = false;
+        }
+
+        private void OnVideoPrepared(VideoPlayer vp)
+        {
+            if (_renderTexture != null)
+            {
+                vp.targetTexture = null;
+
+                _renderTexture.Release();
+                Destroy(_renderTexture);
+                _renderTexture = null;
+            }
+
+            int width = (int)vp.width;
+            int height = (int)vp.height;
+
+            if (vp.width == 0 || vp.height == 0)
+            {
+                Debug.LogError("Video dimensions are invalid. Setting to default 3840x1920.");
+                width = 3840;
+                height = 1920;
+            }
+
+            Debug.Log($"Prepared video: {width}x{height}");
+
+            _renderTexture = new RenderTexture(width, height, 0);
+            _renderTexture.Create();
+
+            vp.targetTexture = _renderTexture;
+
+            if (_skyboxMaterial)
+                _skyboxMaterial.SetTexture("_MainTex", _renderTexture);
+
+            vp.Play();
+
+            if (autoAdvanceVideo && videoLengthsInSeconds.Count > _currentIndex && videoLengthsInSeconds[_currentIndex] > 0)
+            {
+                int length = videoLengthsInSeconds[_currentIndex];
+                _endVideoAfterSecondsCoroutine = StartCoroutine(EndVideoAfterSeconds(length));
+            }
         }
 
         /// <summary>
@@ -444,7 +467,7 @@ namespace StudioXRCL.VirtualTour.Core
         private void OnVideoEnd(VideoPlayer vp)
         {
             // Decide what to do next based on current index and settings
-            if (_currentIndex >= tourVideos.Count - 1 && restartTourAfterLastVideo)
+            if (_currentIndex >= videos.Count - 1 && restartTourAfterLastVideo)
             {
                 PlayVideoAtIndex(startIndex);
                 return;
@@ -453,7 +476,7 @@ namespace StudioXRCL.VirtualTour.Core
             // If auto-advance is enabled and there is a next video, play it
             if (autoAdvanceVideo)
             {
-                if (_currentIndex + 1 < tourVideos.Count)
+                if (_currentIndex + 1 < videos.Count)
                     PlayVideoAtIndex(_currentIndex + 1);
             }
         }
@@ -575,7 +598,7 @@ namespace StudioXRCL.VirtualTour.Core
                 prevButton.interactable = _currentIndex > 0;
 
             if (nextButton)
-                nextButton.interactable = _currentIndex < tourVideos.Count - 1;
+                nextButton.interactable = _currentIndex < videos.Count - 1;
 
             if (homeButton)
                 homeButton.interactable = _currentIndex != 0;
@@ -586,7 +609,7 @@ namespace StudioXRCL.VirtualTour.Core
         /// </summary>
         private void NextVideo()
         {
-            if (_currentIndex + 1 < tourVideos.Count)
+            if (_currentIndex + 1 < videos.Count)
                 PlayVideoAtIndex(_currentIndex + 1);
         }
 
@@ -615,8 +638,8 @@ namespace StudioXRCL.VirtualTour.Core
             if (videoDisplayNames?.Count > index && !string.IsNullOrEmpty(videoDisplayNames[index]))
                 return videoDisplayNames[index];
 
-            if (tourVideos?.Count > index && tourVideos[index])
-                return tourVideos[index].name;
+            if (videos?.Count > index && !string.IsNullOrEmpty(videos[index].name))
+                return videos[index].name;
 
             return $"Video {index + 1}";
         }
@@ -674,8 +697,24 @@ namespace StudioXRCL.VirtualTour.Core
         /// </summary>
         private void OnDestroy()
         {
-            if (_videoPlayer)
+            if (_videoPlayer){
                 _videoPlayer.loopPointReached -= OnVideoEnd;
+                _videoPlayer.prepareCompleted -= OnVideoPrepared;
+            }
         }
+    }
+    
+    [Serializable]
+    public class VideoReference
+    {
+        public string name;
+        public VideoExtension extension;
+    }
+
+    public enum VideoExtension
+    {
+        MP4,
+        WebM,
+        MKV
     }
 }
