@@ -147,7 +147,8 @@ MonoBehaviour:
   m_EditorClassIdentifier: 
   xrOrigin: {fileID: 846724502252823532}
   hmdRemovalDetector: {fileID: 3781414966858701593}
-  tourVideos: []
+  videoFolderName: Videos
+  videos: []
   startIndex: 0
   restartTourAfterLastVideo: 0
   restartTourOnHeadsetRemoved: 1
@@ -169,7 +170,9 @@ MonoBehaviour:
   commentaryToggle: {fileID: 5415688519510287168}
   captionsToggle: {fileID: 6655065595668835972}
   videoDisplayNames: []
+  videoLengthsInSeconds: 
   titleCanvasManager: {fileID: 3140889348713194963}
+  xrControllers: []
 --- !u!114 &3781414966858701593
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -512,6 +515,10 @@ PrefabInstance:
     - target: {fileID: 5972926123637912911, guid: 0982ccfb8ddf7604c833b5c20f31ea13, type: 3}
       propertyPath: m_AnchoredPosition.y
       value: 33
+      objectReference: {fileID: 0}
+    - target: {fileID: 6149984541952442100, guid: 0982ccfb8ddf7604c833b5c20f31ea13, type: 3}
+      propertyPath: m_IsActive
+      value: 0
       objectReference: {fileID: 0}
     - target: {fileID: 6193022079159802203, guid: 0982ccfb8ddf7604c833b5c20f31ea13, type: 3}
       propertyPath: m_AnchorMax.x
