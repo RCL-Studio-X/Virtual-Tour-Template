@@ -116,3 +116,6 @@ InitTestScene*.unity*
 
 # XR Settings
 Assets/XR/Settings
+
+# Wilmot Tour
+Assets/WilmotTour

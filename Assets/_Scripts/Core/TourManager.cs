@@ -116,8 +116,11 @@ namespace StudioXRCL.VirtualTour.Core
         [Tooltip("Optional custom video lengths in seconds for each video. If specified, the video will end after this duration instead of relying on the clip's length. Only usable if 'autoAdvanceVideo' is enabled.")]
         public List<int> videoLengthsInSeconds = new();
 
+        [Header("References")]
         [Tooltip("Optional title canvas manager used to show video titles.")]
         public TitleCanvasManager titleCanvasManager;
+
+        public List<GameObject> xrControllers = new();
 
         // Private variables
         private int _currentIndex = 0;
@@ -131,6 +134,8 @@ namespace StudioXRCL.VirtualTour.Core
         private AudioSource _commentaryAudioSource;
         private RenderTexture _renderTexture;
         private Material _skyboxMaterial;
+
+        private TourSettings _tourSettings;
 
         /// <summary>
         /// Initialize display names, components and UI wiring.
@@ -147,6 +152,25 @@ namespace StudioXRCL.VirtualTour.Core
         /// </summary>
         private void Start()
         {
+            _tourSettings = TourSettings.Instance;
+            if (_tourSettings)
+            {
+                autoAdvanceVideo = _tourSettings.getAutoAdvanceVideo();
+            }
+
+            if (autoAdvanceVideo)
+            {
+                // disable title canvas
+                if (titleCanvasManager.gameObject.TryGetComponent(out Canvas canvas))
+                    canvas.enabled = false;
+
+                // disable left and right controllers
+                foreach (GameObject controller in xrControllers)
+                {
+                    controller.SetActive(false);
+                }
+            }
+
             PlayVideoAtIndex(startIndex);
         }
 
