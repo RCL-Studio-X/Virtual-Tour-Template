@@ -12,7 +12,7 @@ namespace StudioXRCL.VirtualTour.Core
         public static TourSettings Instance { get; private set; }
         public TMP_Dropdown tourListDropdown;
         private bool _autoAdvanceVideo = false;
-        private string _selectedTour = "Main Tour";
+        private string _selectedTour;
 
         private void Awake()
         {
@@ -33,6 +33,9 @@ namespace StudioXRCL.VirtualTour.Core
             {
                 tourListDropdown.options.Add(new TMP_Dropdown.OptionData(tourSceneNames[i]));
             }
+
+            if (tourSceneNames.Count > 0)
+                _selectedTour = tourSceneNames[0];
         }
 
         public void SetAutoAdvanceVideo(bool value)
@@ -47,6 +50,12 @@ namespace StudioXRCL.VirtualTour.Core
 
         public void StartTour()
         {
+            if (_selectedTour == null)
+            {
+                Debug.LogError("No tour selected. Please select a tour from the dropdown.");
+                return;
+            }
+            
             SceneChanger.ChangeScene(_selectedTour);
         }
 

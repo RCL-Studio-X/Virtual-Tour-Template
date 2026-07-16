@@ -4,6 +4,7 @@ using System.Collections.Generic;
 using StudioXRCL.VirtualTour.External.SimpleSRT;
 using StudioXRCL.VirtualTour.UI;
 using StudioXRCL.VirtualTour.Utilities;
+using Unity.VisualScripting;
 using UnityEngine;
 using UnityEngine.UI;
 using UnityEngine.Video;
@@ -161,8 +162,8 @@ namespace StudioXRCL.VirtualTour.Core
             if (autoAdvanceVideo)
             {
                 // disable title canvas
-                if (titleCanvasManager.gameObject.TryGetComponent(out Canvas canvas))
-                    canvas.enabled = false;
+                if (titleCanvasManager)
+                    titleCanvasManager.gameObject.SetActive(false);
 
                 // disable left and right controllers
                 foreach (GameObject controller in xrControllers)
